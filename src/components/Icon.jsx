@@ -9,6 +9,8 @@ const icons = {
   CalendarDays, Users, ClipboardCheck, House, Clapperboard, Facebook, Folder, FolderOpen, Link: LinkIcon, Video, Puzzle, Presentation, School,
 }
 
+export const iconNames = Object.keys(icons)
+
 /** Render a lucide icon by name, e.g. <Icon name="BookOpen" /> */
 export default function Icon({ name, ...props }) {
   const C = icons[name] || Folder

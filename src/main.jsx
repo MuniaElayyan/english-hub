@@ -9,11 +9,11 @@ import './styles/global.css'
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
-      <LangProvider>
-        <LibraryProvider>
+      <LibraryProvider>
+        <LangProvider>
           <App />
-        </LibraryProvider>
-      </LangProvider>
+        </LangProvider>
+      </LibraryProvider>
     </BrowserRouter>
   </React.StrictMode>,
 )

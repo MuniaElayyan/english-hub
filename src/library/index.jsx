@@ -10,6 +10,7 @@
 // ─────────────────────────────────────────────────────────────
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { grades as staticGrades, allItems as flatten, countAllItems as countAll } from '../data/resources'
+import { teacher as defaultTeacher, siteMeta as defaultMeta } from '../data/site'
 
 const cloudConfigured = !!(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY)
 const loadBackend = () => (cloudConfigured ? import('./backend-supabase') : import('./backend-local')).then((m) => m.default)
@@ -24,15 +25,38 @@ export const folderKey = (gradeId, segments = []) => [gradeId, ...segments].join
 
 const slugify = (s) => (s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)
 
-/** Built-in tree + teacher's records → one tree. */
+/** Built-in tree + the teacher's records (+ her edits of built-in cards) → one tree. */
 function merge(records) {
   const index = new Map()
-  const clone = (node, key) => {
-    const copy = { ...node, children: (node.children || []).map((c) => (c.link ? c : clone(c, `${key}/${c.id}`))), items: [...(node.items || [])] }
+  const overrides = new Map() // "grade:grade-4" | "folder:grade-4/semester-1" | "item:<id>" → record
+  for (const r of records) if (r.kind === 'override') overrides.set(r.folderKey, r)
+
+  const applyItem = (it) => {
+    const r = overrides.get(`item:${it.id}`)
+    if (!r) return it
+    const { hidden, ...p } = r.data
+    if (hidden) return null
+    const pic = r.thumbUrl || p.thumbUrl
+    return {
+      ...it, ...p,
+      file: r.fileUrl || p.file || it.file,
+      downloadUrl: r.downloadUrl || it.downloadUrl,
+      thumbnail: pic || it.thumbnail,
+      thumbnailFallback: pic ? undefined : it.thumbnailFallback,
+      overrideRecord: r, edited: true,
+    }
+  }
+  const clone = (node, key, kind) => {
+    const r = overrides.get(`${kind}:${key}`)
+    const { hidden, ...p } = r?.data || {}
+    if (hidden) return null
+    const base = { ...node, ...p, overrideRecord: r, edited: !!r }
+    if (node.link) return base
+    const copy = { ...base, children: (node.children || []).map((c) => clone(c, `${key}/${c.id}`, 'folder')).filter(Boolean), items: (node.items || []).map(applyItem).filter(Boolean) }
     index.set(key, copy)
     return copy
   }
-  const tree = staticGrades.map((g) => clone(g, g.id))
+  const tree = staticGrades.map((g) => clone(g, g.id, 'grade')).filter(Boolean)
 
   // grades the teacher created
   for (const r of records) {
@@ -48,7 +72,8 @@ function merge(records) {
     if (r.kind !== 'folder') continue
     const parent = index.get(r.folderKey)
     if (!parent || parent.children.some((c) => c.id === r.data.slug)) continue
-    const node = { id: r.data.slug, name: r.data.name, description: r.data.description, icon: r.data.icon, children: [], items: [], added: true, record: r }
+    const { slug, ...rest } = r.data
+    const node = { ...rest, id: slug, children: [], items: [], added: true, record: r }
     parent.children.push(node)
     index.set(`${r.folderKey}/${node.id}`, node)
   }
@@ -96,10 +121,53 @@ export function LibraryProvider({ children }) {
     return () => { alive = false }
   }, [])
 
+  const recs = useRef(records)
+  recs.current = records
+
   const grades = useMemo(() => merge(records), [records])
+
+  // site texts the teacher rewrote:  key → { en, ar }
+  const texts = useMemo(() => {
+    const m = {}
+    for (const r of records) if (r.kind === 'text') m[r.folderKey.slice(5)] = r.data
+    return m
+  }, [records])
+
+  // teacher info + hero video + photo (defaults come from src/data/site.js)
+  const site = useMemo(() => {
+    const byKey = new Map(records.filter((r) => r.kind === 'setting').map((r) => [r.folderKey, r]))
+    const info = byKey.get('site:teacher')?.data || {}
+    const video = byKey.get('media:heroVideo')
+    const photo = byKey.get('media:teacherPhoto')
+    return {
+      teacher: { ...defaultTeacher, ...info, photo: photo?.fileUrl || defaultTeacher.photo },
+      siteMeta: defaultMeta,
+      media: {
+        heroVideo: video?.fileUrl || '/videos/hero-classroom.mp4',
+        heroPoster: video?.thumbUrl || '/hero-classroom-poster.jpg',
+        custom: { heroVideo: !!video, teacherPhoto: !!photo, info: byKey.has('site:teacher') },
+      },
+    }
+  }, [records])
 
   const login = useCallback(async (cred) => { await backend.current.login(cred); setIsTeacher(true) }, [])
   const logout = useCallback(async () => { await backend.current.logout(); setIsTeacher(false) }, [])
+
+  /** Create the record, or update it when one with this kind + key already exists. */
+  const upsert = useCallback(async (kind, key, { data, file, thumb, clearThumb }) => {
+    const existing = recs.current.find((r) => r.kind === kind && r.folderKey === key)
+    const saved = existing
+      ? await backend.current.update(existing, { data: data ?? existing.data, file, thumb, clearThumb })
+      : await backend.current.add({ id: uid(), kind, folderKey: key, data: data ?? {}, file, thumb })
+    setRecords((r) => (existing ? r.map((x) => (x.id === saved.id ? saved : x)) : [...r, saved]))
+    return saved
+  }, [])
+
+  const dropRecords = useCallback(async (list) => {
+    for (const rec of list) await backend.current.remove(rec)
+    const ids = new Set(list.map((x) => x.id))
+    setRecords((r) => r.filter((x) => !ids.has(x.id)))
+  }, [])
 
   /** draft = { data, file?, thumb? (Blob | url string | null) } */
   const addItem = useCallback(async (key, { data, file, thumb }) => {
@@ -133,10 +201,73 @@ export function LibraryProvider({ children }) {
     return id
   }, [])
 
-  const remove = useCallback(async (record) => {
-    await backend.current.remove(record)
-    setRecords((r) => r.filter((x) => x.id !== record.id))
-  }, [])
+  // ── editing ──────────────────────────────────────────────
+  // target = { kind: 'grade' | 'folder' | 'item', key, node }   (key = folder path, "grade-4/semester-1")
+  const overrideKey = (t) => (t.kind === 'item' ? `item:${t.node.id}` : t.kind === 'grade' ? `grade:${t.node.id}` : `folder:${t.key}`)
+
+  /** thumb: undefined = keep · Blob = new picture · string = remote picture · null = no picture */
+  const prep = (base, patch, thumb) => {
+    const data = { ...base, ...patch }
+    let blob, clear = false
+    if (thumb instanceof Blob) { blob = thumb; delete data.thumbUrl }
+    else if (typeof thumb === 'string') { data.thumbUrl = thumb; clear = true }
+    else if (thumb === null) { delete data.thumbUrl; clear = true }
+    return { data, blob, clear }
+  }
+
+  /** Edit anything — cards she added are updated in place, built-in ones get an "override" on top. */
+  const saveEdit = useCallback(async (t, { patch = {}, file, thumb } = {}) => {
+    if (t.node.added) {
+      const rec = t.node.record
+      const { data, blob, clear } = prep(rec.data, patch, thumb)
+      const saved = await backend.current.update(rec, { data, file, thumb: blob, clearThumb: clear })
+      setRecords((r) => r.map((x) => (x.id === saved.id ? saved : x)))
+      return saved
+    }
+    const key = overrideKey(t)
+    const existing = recs.current.find((r) => r.kind === 'override' && r.folderKey === key)
+    const { data, blob, clear } = prep(existing?.data || {}, patch, thumb)
+    return upsert('override', key, { data, file, thumb: blob, clearThumb: clear })
+  }, [upsert])
+
+  /** Delete: her own cards are removed (with everything inside); built-in ones are hidden. */
+  const deleteNode = useCallback(async (t) => {
+    if (!t.node.added) { await saveEdit(t, { patch: { hidden: true } }); return }
+    const base = t.kind === 'grade' ? t.node.id : t.key
+    const list = t.kind === 'item' ? [t.node.record]
+      : recs.current.filter((r) => r.id === t.node.record.id || r.folderKey === base || r.folderKey.startsWith(`${base}/`) || r.folderKey === `folder:${base}` || r.folderKey.startsWith(`folder:${base}/`))
+    await dropRecords(list)
+  }, [saveEdit, dropRecords])
+
+  /** Undo every edit of a built-in card. */
+  const restoreNode = useCallback(async (t) => {
+    const rec = recs.current.find((r) => r.kind === 'override' && r.folderKey === overrideKey(t))
+    if (rec) await dropRecords([rec])
+  }, [dropRecords])
+
+  /** Everything the teacher hid, so it can be brought back. */
+  const hiddenList = useMemo(() => records.filter((r) => r.kind === 'override' && r.data?.hidden), [records])
+  const unhide = useCallback(async (rec) => { await dropRecords([rec]) }, [dropRecords])
+
+  // ── site texts, teacher info, hero video / photo ──
+  const saveText = useCallback((key, value) => upsert('text', `text:${key}`, { data: value }), [upsert])
+  const resetText = useCallback(async (key) => {
+    const rec = recs.current.find((r) => r.kind === 'text' && r.folderKey === `text:${key}`)
+    if (rec) await dropRecords([rec])
+  }, [dropRecords])
+  const saveTeacher = useCallback((patch) => {
+    const existing = recs.current.find((r) => r.kind === 'setting' && r.folderKey === 'site:teacher')
+    return upsert('setting', 'site:teacher', { data: { ...(existing?.data || {}), ...patch } })
+  }, [upsert])
+  const resetTeacher = useCallback(async () => {
+    const rec = recs.current.find((r) => r.kind === 'setting' && r.folderKey === 'site:teacher')
+    if (rec) await dropRecords([rec])
+  }, [dropRecords])
+  const saveMedia = useCallback((name, file, thumb) => upsert('setting', `media:${name}`, { data: {}, file, thumb }), [upsert])
+  const resetMedia = useCallback(async (name) => {
+    const rec = recs.current.find((r) => r.kind === 'setting' && r.folderKey === `media:${name}`)
+    if (rec) await dropRecords([rec])
+  }, [dropRecords])
 
   const value = useMemo(() => ({
     grades,
@@ -144,8 +275,10 @@ export function LibraryProvider({ children }) {
     allItems: () => flatten(grades),
     countAllItems: () => countAll(grades),
     mode: cloudConfigured ? 'cloud' : 'local',
-    ready, error, isTeacher, login, logout, addItem, addFolder, addGrade, remove,
-  }), [grades, ready, error, isTeacher, login, logout, addItem, addFolder, addGrade, remove])
+    ready, error, isTeacher, login, logout, addItem, addFolder, addGrade,
+    saveEdit, deleteNode, restoreNode, hiddenList, unhide,
+    texts, site, saveText, resetText, saveTeacher, resetTeacher, saveMedia, resetMedia,
+  }), [grades, ready, error, isTeacher, login, logout, addItem, addFolder, addGrade, saveEdit, deleteNode, restoreNode, hiddenList, unhide, texts, site, saveText, resetText, saveTeacher, resetTeacher, saveMedia, resetMedia])
 
   return <LibraryContext.Provider value={value}>{children}</LibraryContext.Provider>
 }

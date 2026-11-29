@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Menu, X, Sun, Moon, ArrowUpRight, ArrowUpLeft, Languages, LogOut, KeyRound } from 'lucide-react'
 import TeacherLogin from './TeacherLogin'
 import { useLibrary } from '../library'
-import { nav, teacher } from '../data/site'
+import { nav } from '../data/site'
 import { useTheme } from '../hooks/useTheme'
 import { useLang } from '../i18n'
 
@@ -15,7 +15,8 @@ export default function Navbar() {
   const { isDark, toggle } = useTheme()
   const { t, tx, isAr, toggle: toggleLang } = useLang()
   const { pathname } = useLocation()
-  const { isTeacher, logout, grades } = useLibrary()
+  const { isTeacher, logout, grades, site } = useLibrary()
+  const { teacher } = site
   const [loginOpen, setLoginOpen] = useState(false)
 
   useEffect(() => {
