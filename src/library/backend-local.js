@@ -64,6 +64,20 @@ export default {
     return hydrate(rec)
   },
 
+  async update(record, { data, file, thumb, clearThumb }) {
+    const old = await run('readonly', (s) => s.get(record.id))
+    if (!old) throw new Error('not-found')
+    const rec = {
+      ...old, data: { ...data, fileName: file ? file.name : (data?.fileName ?? old.data?.fileName) },
+      fileBlob: file || old.fileBlob, fileName: file ? file.name : old.fileName,
+      thumbBlob: thumb instanceof Blob ? thumb : clearThumb ? null : old.thumbBlob,
+    }
+    await run('readwrite', (s) => s.put(rec))
+    const u = urls.get(rec.id)
+    if (u) { u.file && URL.revokeObjectURL(u.file); u.thumb && URL.revokeObjectURL(u.thumb); urls.delete(rec.id) }
+    return hydrate(rec)
+  },
+
   async remove(record) {
     await run('readwrite', (s) => s.delete(record.id))
     const u = urls.get(record.id)

@@ -3,13 +3,13 @@ import { Link } from 'react-router-dom'
 import { Mail, ArrowRight, ArrowLeft } from 'lucide-react'
 import Reveal, { Stagger } from '../components/Reveal'
 import ContactModal from '../components/ContactModal'
-import { teacher } from '../data/site'
 import { useLibrary } from '../library'
 import { useLang } from '../i18n'
 
 export default function About() {
   const { t, tx, isAr } = useLang()
-  const { grades, countAllItems } = useLibrary()
+  const { grades, countAllItems, site } = useLibrary()
+  const { teacher } = site
   const Arrow = isAr ? ArrowLeft : ArrowRight
   const [contactOpen, setContactOpen] = useState(false)
   return (

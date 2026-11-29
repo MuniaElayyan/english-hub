@@ -67,6 +67,27 @@ The site is static, so **students only see uploads once Supabase is connected**:
 Free-tier limits: 50 MB per file, 1 GB total — put long videos on YouTube / Drive and paste the link.
 SPA hosting note: make sure every route falls back to `index.html`.
 
+## Admin — full control from the website (v2)
+
+Only **one e-mail** can sign in and edit (set in two places, see below). After signing in:
+
+- **Pencil / bin on every card** (grades, sections, files, videos, games, links): change names, descriptions, icon, link, replace the file or the cover picture. Built-in cards (from `resources.js`) can be edited too — the edit is stored on top of them, and **Restore the original** undoes it. Deleting a built-in card only hides it; bring it back from *Site editor → Hidden cards*.
+- **Add** grades, sections and material anywhere (already existed).
+- **Cover picture is automatic**: an image becomes its own cover, a video gives a frame, a PDF its first page, a link its share image. *Make the picture again from the source* redoes it after you replace a file.
+- **Site editor** (floating button, bottom corner):
+  - *Texts of this page* — every text shown on the page you are on, in English + Arabic (landing page, navbar, footer, About, buttons…). *Show every text of the site* lists all of them.
+  - *Teacher & site info* — name, title, school, years, e-mail, welcome text, About paragraphs and “How I teach” cards (add / remove).
+  - *Pictures & video* — the home-page background video (its still picture is taken from it) and the teacher photo.
+  - *Hidden cards*.
+
+### One-time setup for the email lock
+
+1. `supabase-setup.sql`: replace `YOUR_EMAIL_HERE` with your e-mail → run it in Supabase → SQL Editor (safe on an existing project; it upgrades it).
+2. `.env` (and Netlify/Vercel variables): `VITE_ADMIN_EMAIL=your@email.com` next to the two Supabase values.
+3. Supabase → Authentication → turn **off** “Allow new users to sign up” and add your user.
+
+The lock is enforced twice: the site refuses any other e-mail, and the database itself (`is_admin()`) rejects every write that is not from that e-mail — even if someone calls the API directly.
+
 ## Adding material — in code (built-in, permanent)
 
 1. Put the file in `public/resources/<grade>/<semester>/<unit>/<folder>/` (same tree as above).

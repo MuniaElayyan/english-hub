@@ -3,7 +3,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, ArrowLeft, GraduationCap, BookOpen, ClipboardCheck, Gamepad2, Clapperboard, Search } from 'lucide-react'
 import GradeGrid from '../components/GradeGrid'
 import Reveal, { Stagger } from '../components/Reveal'
-import { teacher, book } from '../data/site'
+import { book } from '../data/site'
 import { useLibrary } from '../library'
 import { useLang } from '../i18n'
 
@@ -18,7 +18,8 @@ export default function Home() {
     animate: { opacity: 1, y: 0 },
     transition: { duration: 0.7, delay, ease },
   })
-  const { grades, countAllItems } = useLibrary()
+  const { grades, countAllItems, site } = useLibrary()
+  const { teacher } = site
   const total = countAllItems()
 
   return (
@@ -27,8 +28,9 @@ export default function Home() {
         <div className="hero-video-bg">
           <video
             className="hero-video"
-            src="/videos/hero-classroom.mp4"
-            poster="/hero-classroom-poster.jpg"
+            key={site.media.heroVideo}
+            src={site.media.heroVideo}
+            poster={site.media.heroPoster}
             autoPlay
             loop
             muted

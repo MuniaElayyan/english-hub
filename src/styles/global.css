@@ -1871,3 +1871,59 @@ ul { list-style: none; margin: 0; padding: 0; }
 
 .add-tile.tall { min-height: 320px; border-radius: var(--r-xl); }
 .grade-grid .card-shell .card-bin { inset-inline-start: auto; inset-inline-end: 16px; top: 16px; }
+
+/* ───────────── admin: edit buttons, site editor ───────────── */
+.card-edit {
+  position: absolute; z-index: 3; top: 10px; inset-inline-start: 50px;
+  width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+  background: rgba(30, 12, 20, 0.72); color: #fff; backdrop-filter: blur(6px);
+  transition: background-color var(--t-fast), transform var(--t-fast);
+}
+.card-edit:hover { background: var(--primary); transform: scale(1.08); }
+.card-edit svg { width: 16px; height: 16px; }
+.cat-grid .card-shell .card-edit { inset-inline-start: auto; inset-inline-end: 54px; top: 12px; }
+.card-shell.row .card-bin { top: calc(50% - 17px); }
+.card-shell.row .card-edit { top: calc(50% + 17px); translate: 0 -50%; inset-inline-start: -12px; width: 30px; height: 30px; }
+
+.btn.danger { background: transparent; color: #c0283c; border: 1px solid currentColor; }
+.btn.danger:hover { background: #c0283c; color: #fff; }
+.edit-foot { align-items: center; }
+.icon-grid { max-height: 150px; overflow: auto; }
+.icon-grid .preset { padding: 8px 10px; }
+.contact-form textarea { resize: vertical; }
+
+.admin-fab {
+  position: fixed; z-index: 60; inset-block-end: 18px; inset-inline-start: 18px;
+  display: inline-flex; align-items: center; gap: 8px; padding: 12px 18px; border-radius: 999px;
+  background: var(--primary); color: var(--primary-ink); font-weight: 700; font-size: 0.9rem;
+  box-shadow: var(--shadow-2, 0 10px 30px rgba(0,0,0,.25));
+  transition: transform var(--t-fast);
+}
+.admin-fab:hover { transform: translateY(-2px); }
+.admin-fab svg { width: 17px; height: 17px; }
+
+.sp-tabs { display: flex; gap: 6px; flex-wrap: wrap; padding: 5px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); margin-bottom: 18px; }
+.sp-tabs button { flex: 1 1 auto; padding: 10px 14px; border-radius: 10px; font-weight: 700; font-size: 0.88rem; color: var(--muted); }
+.sp-tabs button.on { background: var(--surface); color: var(--primary); box-shadow: var(--shadow-1); }
+.sp-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.sp-search { flex: 1 1 220px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--surface); }
+.sp-search svg { width: 16px; height: 16px; color: var(--muted); }
+.sp-search input { flex: 1; border: 0; background: none; padding: 11px 0; font: inherit; color: var(--ink); outline: none; }
+.sp-row { display: flex; flex-direction: column; gap: 8px; padding: 12px; margin-bottom: 10px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface-2); }
+.sp-key { display: flex; align-items: center; gap: 8px; }
+.sp-key code { font-size: 0.74rem; color: var(--muted); }
+.sp-input {
+  width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line-strong);
+  background: var(--surface); color: var(--ink); font: inherit; line-height: 1.5;
+}
+.sp-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.sp-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.sp-sticky { position: sticky; bottom: -20px; display: flex; gap: 10px; align-items: center; padding: 14px 0 4px; background: linear-gradient(transparent, var(--surface) 30%); }
+.sp-ok { display: inline-flex; gap: 6px; align-items: center; color: #2f9e6e; font-weight: 700; }
+.sp-ok svg { width: 16px; height: 16px; }
+.sp-media { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.sp-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface-2); }
+.sp-card h4 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 1rem; }
+.sp-card video, .sp-card img { width: 100%; max-height: 260px; object-fit: cover; border-radius: 12px; background: var(--bg-2); }
+.sp-line { flex-direction: row; align-items: center; justify-content: space-between; }
+@media (max-width: 640px) { .admin-fab { inset-block-end: 12px; inset-inline-start: 12px; padding: 11px 15px; } .sp-tabs button { flex: 1 1 45%; } }

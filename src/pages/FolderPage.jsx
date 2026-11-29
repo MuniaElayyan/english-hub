@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ChevronRight, ChevronLeft, ArrowLeft, ArrowRight, Plus, FolderPlus, Trash2 } from 'lucide-react'
+import { ChevronRight, ChevronLeft, ArrowLeft, ArrowRight, Plus, FolderPlus, Trash2, Pencil } from 'lucide-react'
+import EditModal from '../components/EditModal'
 import Reveal, { Stagger } from '../components/Reveal'
 import Icon from '../components/Icon'
 import FolderCard from '../components/FolderCard'
@@ -17,8 +18,9 @@ import { useLang } from '../i18n'
 export default function FolderPage() {
   const { gradeId, '*': splat } = useParams()
   const { t, tx, isAr } = useLang()
-  const { getGrade, isTeacher, ready, remove } = useLibrary()
+  const { getGrade, isTeacher, ready, deleteNode } = useLibrary()
   const [adding, setAdding] = useState(null) // 'item' | 'folder'
+  const [editing, setEditing] = useState(null)
   const grade = getGrade(gradeId)
   const segments = (splat || '').split('/').filter(Boolean)
   const resolved = grade && resolvePath(grade, segments)
@@ -38,8 +40,8 @@ export default function FolderPage() {
   // wording + default tab of the "add" dialog follow the kind of folder
   const kind = ['Clapperboard', 'Youtube', 'Video'].includes(node.icon) ? 'videos' : ['Gamepad2', 'Puzzle'].includes(node.icon) ? 'games' : 'docs'
   const removeFolder = async (c) => {
-    if (!window.confirm(`${t('confirmDelete')}\n\n${tx(c.name)}`)) return
-    try { await remove(c.record) } catch (er) { window.alert(`${t('deleteFailed')} ${er.message || ''}`) }
+    if (!window.confirm(`${t('confirmDelete')}\n\n${tx(c.name)}${c.added ? '' : `\n\n${t('hiddenNote')}`}`)) return
+    try { await deleteNode({ kind: 'folder', key: `${key}/${c.id}`, node: c }) } catch (er) { window.alert(`${t('deleteFailed')} ${er.message || ''}`) }
   }
 
   // FolderView already ends its card grids with an "add material" tile — except the single-book reader layout
@@ -48,8 +50,11 @@ export default function FolderPage() {
     <Stagger className="cat-grid" stagger={0.06} key={`${node.id}-${children.length}-${isTeacher}`}>
             {children.map((c) => (
               <Stagger.Item key={c.id} className="card-shell">
-                {isTeacher && c.added && !c.children.length && !c.items.length && (
-                  <button className="card-bin" aria-label={t('delete')} title={t('delete')} onClick={() => removeFolder(c)}><Trash2 /></button>
+                {isTeacher && (
+                  <>
+                    <button className="card-edit" aria-label={t('edit')} title={t('edit')} onClick={() => setEditing({ kind: 'folder', key: `${key}/${c.id}`, node: c })}><Pencil /></button>
+                    <button className="card-bin" aria-label={t('delete')} title={t('delete')} onClick={() => removeFolder(c)}><Trash2 /></button>
+                  </>
                 )}
                 <FolderCard node={c} to={`${isRoot ? `/classes/${grade.id}` : pathTo(trail.length - 1)}/${c.id}`} />
               </Stagger.Item>
@@ -93,6 +98,7 @@ export default function FolderPage() {
               </div>
               <div className="head-actions">
                 {isTeacher && <button className="btn sm" onClick={() => setAdding('item')}><Plus /> {t('addMaterial')}</button>}
+                {isTeacher && <button className="btn sm soft" onClick={() => setEditing({ kind: isRoot ? 'grade' : 'folder', key, node })}><Pencil /> {t('editSection')}</button>}
                 {isTeacher && <button className="btn sm soft" onClick={() => setAdding('folder')}><FolderPlus /> {t('addFolder')}</button>}
                 {!isRoot && <Link to={parentTo} className="btn sm ghost"><Back /> {tx(trail[trail.length - 2].name)}</Link>}
               </div>
@@ -123,6 +129,7 @@ export default function FolderPage() {
         )}
 
         <AddItemModal open={adding === 'item'} onClose={() => setAdding(null)} folderKey={key} folderName={tx(node.name)} kind={kind} />
+        {editing && <EditModal target={editing} onClose={() => setEditing(null)} />}
         <AddFolderModal open={adding === 'folder'} onClose={() => setAdding(null)} parentKey={key} siblings={children} />
       </section>
     </>

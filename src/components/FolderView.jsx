@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Play, Maximize2, Download, ExternalLink, FileText, Youtube, Facebook, Gamepad2, Link as LinkIcon, Eye, Plus, Trash2 } from 'lucide-react'
+import { Play, Maximize2, Download, ExternalLink, FileText, Youtube, Facebook, Gamepad2, Link as LinkIcon, Eye, Plus, Trash2, Pencil } from 'lucide-react'
+import EditModal from './EditModal'
 import ItemModal from './ItemModal'
 import Reveal, { Stagger } from './Reveal'
 import { useLang } from '../i18n'
@@ -33,19 +34,26 @@ const Section = ({ title, children }) => (
 /** Renders a folder's items grouped by kind. `onAdd` (teacher mode) adds a "+" tile to every group. */
 export default function FolderView({ items, onAdd }) {
   const { t, tx } = useLang()
-  const { isTeacher, remove } = useLibrary()
+  const { isTeacher, deleteNode } = useLibrary()
   const [open, setOpen] = useState(null)
+  const [editing, setEditing] = useState(null)
 
-  // Teacher mode: a bin on every card she added herself (built-in material lives in the code).
-  const Bin = ({ item }) => (isTeacher && item.added ? (
-    <button
-      className="card-bin" aria-label={t('delete')} title={t('delete')}
-      onClick={async (e) => {
-        e.preventDefault(); e.stopPropagation()
-        if (!window.confirm(`${t('confirmDelete')}\n\n${tx(item.title)}`)) return
-        try { await remove(item.record) } catch (er) { window.alert(`${t('deleteFailed')} ${er.message || ''}`) }
-      }}
-    ><Trash2 /></button>
+  // Teacher mode: edit (pencil) + delete (bin) on every card — built-in cards are hidden, not erased.
+  const Bin = ({ item }) => (isTeacher ? (
+    <>
+      <button
+        className="card-edit" aria-label={t('edit')} title={t('edit')}
+        onClick={(e) => { e.preventDefault(); e.stopPropagation(); setEditing({ kind: 'item', node: item }) }}
+      ><Pencil /></button>
+      <button
+        className="card-bin" aria-label={t('delete')} title={t('delete')}
+        onClick={async (e) => {
+          e.preventDefault(); e.stopPropagation()
+          if (!window.confirm(`${t('confirmDelete')}\n\n${tx(item.title)}${item.added ? '' : `\n\n${t('hiddenNote')}`}`)) return
+          try { await deleteNode({ kind: 'item', node: item }) } catch (er) { window.alert(`${t('deleteFailed')} ${er.message || ''}`) }
+        }}
+      ><Trash2 /></button>
+    </>
   ) : null)
   const AddTile = ({ wide }) => (isTeacher && onAdd ? (
     <button className={`add-tile ${wide ? 'wide' : ''}`} onClick={onAdd}><span className="at-plus"><Plus /></span>{t('addMaterial')}</button>
@@ -73,11 +81,13 @@ export default function FolderView({ items, onAdd }) {
             {b.pages && <div className="bi-row"><span>{t('pages')}</span><strong>{b.pages}</strong></div>}
             <a className="btn" href={b.file} target="_blank" rel="noopener noreferrer"><ExternalLink /> {t('openNewTab')}</a>
             <a className="btn ghost" href={b.file} download><Download /> {t('download')}</a>
+            {isTeacher && <button className="btn soft" onClick={() => setEditing({ kind: 'item', node: b })}><Pencil /> {t('edit')}</button>}
           </div>
         </Reveal>
         <Reveal delay={0.1}>
           <div className="pdf-frame"><iframe src={`${b.file}#view=FitH`} title={tx(b.title)} /></div>
         </Reveal>
+        {editing && <EditModal target={editing} onClose={() => setEditing(null)} />}
       </div>
     )
   }
@@ -210,6 +220,7 @@ export default function FolderView({ items, onAdd }) {
       )}
 
       {open && <ItemModal item={open} onClose={() => setOpen(null)} />}
+      {editing && <EditModal target={editing} onClose={() => setEditing(null)} />}
     </>
   )
 }

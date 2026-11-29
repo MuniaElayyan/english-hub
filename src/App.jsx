@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { Routes, Route, useLocation } from 'react-router-dom'
 import { AnimatePresence } from 'framer-motion'
 import Navbar from './components/Navbar'
@@ -10,9 +11,15 @@ import FolderPage from './pages/FolderPage'
 import About from './pages/About'
 import Resources from './pages/Resources'
 import NotFound from './pages/NotFound'
+import AdminBar from './components/AdminBar'
+import { useLang } from './i18n'
 
 export default function App() {
   const location = useLocation()
+  const { resetUsed } = useLang()
+  const seen = useRef(null)
+  // new page → forget which texts the previous page showed (see AdminBar → "texts of this page")
+  if (seen.current !== location.pathname) { seen.current = location.pathname; resetUsed() }
   return (
     <>
       <ScrollToTop />
@@ -30,6 +37,7 @@ export default function App() {
         </AnimatePresence>
       </main>
       <Footer />
+      <AdminBar />
     </>
   )
 }

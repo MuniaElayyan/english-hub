@@ -3,12 +3,12 @@ import { Link } from 'react-router-dom'
 import { KeyRound, LogOut } from 'lucide-react'
 import TeacherLogin from './TeacherLogin'
 import { useLibrary } from '../library'
-import { teacher, siteMeta } from '../data/site'
 import { useLang } from '../i18n'
 
 export default function Footer() {
   const { t, tx } = useLang()
-  const { isTeacher, logout, grades } = useLibrary()
+  const { isTeacher, logout, grades, site } = useLibrary()
+  const { teacher, siteMeta } = site
   const [loginOpen, setLoginOpen] = useState(false)
   return (
     <footer className="footer">
